@@ -68,6 +68,7 @@
 
   async function call(action, body, get) {
     let r;
+    if (!GAS && window.FBB_PUB) return window.FBB_PUB('pub_' + action, body);   // 線上版「這台裝置」雲端（同一個瀏覽器）
     if (GAS) {
       if (get) r = await fetch(GAS + '?' + new URLSearchParams(Object.assign({ action }, body)));
       else r = await fetch(GAS, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action: action === 'comment' ? 'comment_pub' : action }, body)) });

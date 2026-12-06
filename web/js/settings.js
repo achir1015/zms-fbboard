@@ -13,7 +13,7 @@
       const card = (icon, title, desc, btns, id) => h('div', { class: 'card scard', id: id || null }, h('div', { class: 'si' }, icon), h('div', { class: 'sb' }, h('h3', {}, title), h('p', { class: 'hint' }, desc), h('div', { class: 'row' }, btns)));
       const B = (label, fn, cls) => h('button', { class: 'btn ' + (cls || ''), onclick: fn }, label);
       const grid = h('div', { class: 'sgrid' });
-      const cm = S.cfg.cloud_mode === 'gas' ? '☁ 目前：Google 雲端（24 小時，電腦關機也能看）' : '💻 目前：本機雲端（電腦開著時才能看）';
+      const cm = S.cfg.cloud_mode === 'gas' ? '☁ 目前：Google 雲端（24 小時，電腦關機也能看）' : BF.WEB ? '💻 目前：這台裝置（只有這個瀏覽器看得到，FB 上的人點不開；正式發文請改用 Google 雲端）' : '💻 目前：本機雲端（電腦開著時才能看）';
       grid.append(card('🎓', '虛擬測試範例（學習與測試）', '載入你的 4 個 FB 社團、3 個示範留言板（含圖片、影片、聲音）與 14 天的瀏覽、按讚、留言紀錄；「虛擬訪客模擬」會即時來訪客，練習看統計和回覆留言。範例不會真的貼到 FB，可一鍵清除。',
         [sys2 ? B('載入範例', St.loadDemo, 'primary') : null, B('🎭 虛擬訪客模擬', () => { BF.go('stats'); setTimeout(() => $('#st-visit') && $('#st-visit').click(), 400); }, 'info'), sys2 ? B('清除範例', clearDemo) : null], 'set-demo'));
       if (sys1) grid.append(card('☁', '雲端留言板', 'FB 貼文附上的「線上留言板」連結要放在哪裡。' + cm, [sys2 ? B('設定', St.cloud, 'primary') : null, B('立即同步', async () => { try { const r = await BF.api('sync_now'); BF.toast('同步完成：新瀏覽 ' + r.events + '、新留言 ' + r.comments, 'ok'); } catch (e) { BF.err(e); } })], 'set-cloud'));
@@ -30,7 +30,7 @@
   // ---------------------------------------------------------------- 雲端留言板
   St.cloud = async function () {
     const c = S.cfg;
-    const mode = BF.sel([['local', '💻 本機雲端（測試、範例；電腦開著才看得到）'], ['gas', '☁ Google 雲端（免費、24 小時；資料在你自己的 Google 帳號）']], c.cloud_mode);
+    const mode = BF.sel([['local', BF.WEB ? '💻 這台裝置（只有這個瀏覽器看得到；測試、範例用）' : '💻 本機雲端（測試、範例；電腦開著才看得到）'], ['gas', '☁ Google 雲端（免費、24 小時；資料在你自己的 Google 帳號）']], c.cloud_mode);
     const url = BF.inp(c.gas_url, { placeholder: 'https://script.google.com/macros/s/……/exec' });
     const sec = BF.inp(c.gas_secret, { type: 'password', placeholder: '和 Apps Script 程式碼裡的 SECRET 一樣' });
     const base = BF.inp(c.board_base, { placeholder: '空白＝自動（Google 雲端用 GitHub Pages 的留言板頁）' });
@@ -40,7 +40,8 @@
         h('li', {}, '用你的 Google 帳號打開 ', h('a', { href: '#', onclick: (e) => { e.preventDefault(); BF.openUrl('https://script.google.com/home/projects/create'); } }, 'script.google.com（建立新專案）'), '。'),
         h('li', {}, '按這裡 ', h('button', { class: 'btn sm primary', onclick: copyCode }, '📋 複製 Apps Script 程式碼'), '，到 Apps Script 編輯器全選後貼上，取代原本的內容。'),
         h('li', {}, '把程式碼最上面 SECRET 的「請改成你的管理密碼」換成自己的密碼，下面「管理密碼」也填一樣的。'),
-        h('li', {}, '按「部署 → 新增部署作業」，類型選「網頁應用程式」，執行身分「我」，誰可以存取「所有人」，按部署並允許授權。'),
+        h('li', {}, '儲存後，上方函式選「授權與測試」按「執行」，跳出授權視窗時選你的帳號 →「進階」→ 前往（不安全）→ 允許（這是你自己的程式）。直接執行 doGet 會出現 parameter 錯誤，是正常的。'),
+        h('li', {}, '按「部署 → 新增部署作業」，類型選「網頁應用程式」，執行身分「我」，誰可以存取「所有人」，按部署。'),
         h('li', {}, '複製「網頁應用程式網址」（…/exec 結尾）貼到下面，按「測試連線」。')),
       BF.field('Apps Script 網頁應用程式網址', url), h('div', { class: 'grid2' }, BF.field('管理密碼', sec), BF.field('多久同步一次（秒）', sync)),
       BF.field('線上留言板網頁位址（進階）', base, '預設是 https://achir1015.github.io/zms-fbboard/b/，網址會自動加上你的雲端代碼'));
@@ -52,7 +53,7 @@
     buttons: [{ label: '測試連線', onClick: async () => { const r = await BF.api('cloud_test', mode.value === 'gas' ? { gas_url: url.value.trim(), gas_secret: sec.value } : {}); BF.toast('連線成功！目前雲端上有 ' + (r.boards || 0) + ' 個留言板', 'ok'); return false; } },
       { label: '取消', value: null }, { label: '儲存', primary: true, onClick: async () => {
         S.cfg = await BF.api('cfg', { cloud_mode: mode.value, gas_url: url.value.trim(), gas_secret: sec.value, board_base: base.value.trim(), sync_seconds: sync.value });
-        BF.toast('已儲存。之後發送時會自動把留言板上傳到' + (mode.value === 'gas' ? ' Google 雲端' : '本機雲端'), 'ok');
+        BF.toast('已儲存。之後發送時會自動把留言板上傳到' + (mode.value === 'gas' ? ' Google 雲端' : BF.WEB ? '這台裝置' : '本機雲端'), 'ok');
         BF.views.settings.show();
       } }] });
   };

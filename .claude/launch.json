@@ -7,6 +7,12 @@
       "runtimeArgs": ["E:/建立FB留言板/zms-fbboard/main.py", "--web", "8790"],
       "port": 8790,
       "url": "http://127.0.0.1:8790"
+    },
+    {
+      "name": "fbboard-pages",
+      "runtimeExecutable": "C:/Users/achir/AppData/Local/Programs/Python/Python312/python.exe",
+      "runtimeArgs": ["-m", "http.server", "8791", "--bind", "127.0.0.1", "-d", "E:/建立FB留言板/zms-fbboard/docs"],
+      "port": 8791
     }
   ]
 }

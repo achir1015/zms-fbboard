@@ -9,8 +9,8 @@
  * 安裝（程式「系統設定 → 雲端留言板」有圖文與語音說明）：
  *  1. 到 https://script.google.com 建立新專案，把這整份程式碼貼上，取代原本內容。
  *  2. 把下面 SECRET 改成你自己的管理密碼（程式裡也要填一樣的）。
- *  3. 按「部署 → 新增部署作業 → 類型：網頁應用程式」；執行身分：我；誰可以存取：所有人。
- *  4. 第一次會要求授權（試算表、雲端硬碟），按允許。
+ *  3. 上方函式選「授權與測試」按「執行」，第一次會要求授權（試算表、雲端硬碟），按允許。
+ *  4. 按「部署 → 新增部署作業 → 類型：網頁應用程式」；執行身分：我；誰可以存取：所有人。
  *  5. 複製「網頁應用程式網址」（…/exec）貼回程式，按「測試連線」。
  * 之後更新這份程式碼：部署 → 管理部署作業 → 編輯 → 版本選「新版本」（網址不變）。
  */
@@ -18,11 +18,26 @@ const SECRET = '請改成你的管理密碼';
 
 const KINDS = ['view', 'like', 'unlike', 'share', 'click'];
 
+/**
+ * 在編輯器上方選這個函式按「執行」：第一次會要求授權（試算表、雲端硬碟），按允許；
+ * 成功後下方「執行記錄」會顯示資料存放的位置。授權後再「部署 → 新增部署作業」。
+ * （doGet、doPost 是給網址呼叫的，直接按執行會出現 parameter 錯誤，這是正常的）
+ */
+function 授權與測試() {
+  const ss = book_(), f = folder_();
+  Logger.log('✅ 授權成功');
+  Logger.log('試算表：' + ss.getUrl());
+  Logger.log('圖片影音資料夾：' + f.getUrl());
+  Logger.log(SECRET === '請改成你的管理密碼' ? '⚠ 請把最上面的 SECRET 改成你自己的管理密碼' : '✅ 管理密碼已設定');
+}
+
 function doGet(e) {
+  if (!e) return out_({ ok: false, error: 'doGet 是給網址呼叫的：請選「授權與測試」按執行，或直接部署成網頁應用程式' });
   return handle_(e.parameter || {});
 }
 
 function doPost(e) {
+  if (!e || !e.postData) return out_({ ok: false, error: 'doPost 是給程式呼叫的' });
   let p = {};
   try { p = JSON.parse(e.postData.contents || '{}'); } catch (err) { return out_({ ok: false, error: '格式錯誤' }); }
   return handle_(p);

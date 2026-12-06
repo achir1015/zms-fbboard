@@ -182,5 +182,5 @@ tr.overdue td { background: #fff0f0; }
   .ed-wrap, .sd-wrap, .st-grid { grid-template-columns: 1fr; }
   .ed-wrap { overflow: auto; display: block; }
   .sd-batches { margin: 0 14px 10px; max-height: 200px; }
-  .nav { width: 70px; }
 }
+@media (max-width: 900px) and (min-width: 761px) { .nav { width: 70px; } }

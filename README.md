@@ -17,7 +17,10 @@
 | 平台 | 狀態 |
 | --- | --- |
 | Windows 11 | ✅ v1.0.0 |
-| macOS、線上版（HTML）、iPhone／iPad（線上安裝）、Android | 規劃中，依序完成 |
+| macOS 12 以上（已公證） | ✅ v1.0.0 |
+| 線上版（HTML）、iPhone／iPad（線上安裝）、Android | 規劃中，依序完成 |
+
+下載：[最新版 Release](https://github.com/achir1015/zms-fbboard/releases/latest)
 
 ## 開發
 

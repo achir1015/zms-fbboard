@@ -84,6 +84,9 @@ code { background: var(--bg3); padding: 1px 6px; border-radius: 4px; -webkit-use
   .pos-items { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
   .item { min-height: 96px; } .item .ic { font-size: 28px; } .item .nm { font-size: 15px; }
   .live, .tb-title small, .clock { display: none; }
+  .tb-title b { font-size: 16px; white-space: nowrap; }
+  .topbar { gap: 6px; }
+  .tbtn { white-space: nowrap; padding: 6px 8px; }
   .sgrid { grid-template-columns: 1fr; }
   .board { grid-template-columns: 1fr; }
 }

@@ -356,7 +356,8 @@
   function linkBase(c) {
     c = c || cfg();
     if (c.board_base) { const b = c.board_base.trim(); return /[/?&]$/.test(b) || b.includes('?') ? b : b + '/'; }
-    return pageBase() + 'b/';
+    // iPhone／Android App 的網頁在 127.0.0.1：Google 雲端模式要給 FB 訪客打得開的公開網址（線上版的 b/ 頁）
+    return ((IOS || AND) && c.cloud_mode === 'gas' ? PAGES : pageBase()) + 'b/';
   }
   function linkFor(board, code, c) {
     c = c || cfg();

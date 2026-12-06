@@ -140,7 +140,11 @@
   // 剪貼簿：文字、圖片（FB 發文框按 Ctrl+V 可以直接貼上圖片）
   BF.isMac = /Mac/.test(navigator.platform) && !(navigator.maxTouchPoints > 1);
   BF.mod = BF.isMac ? '⌘' : 'Ctrl';                     // 提示文字：Ctrl+V／⌘+V
+  // iPhone／iPad App：網頁剪貼簿在 await 之後會被擋，改由 App 寫入 UIPasteboard
+  const IOSB = window.ZMSIOS && window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.zms;
+  const ios = (cmd, args) => IOSB.postMessage({ cmd: cmd, args: args || [] });
   BF.copyText = async function (text) {
+    if (IOSB) { try { if (await ios('copy_text', [String(text)])) return true; } catch (e) { /* 改用網頁 */ } }
     if (BF.native && BF.native.copy_text) { try { if (await BF.native.copy_text(text)) return true; } catch (e) { /* 改用網頁 */ } }
     try { await navigator.clipboard.writeText(text); return true; } catch (e) {
       const t = BF.h('textarea', { style: { position: 'fixed', left: '-9999px' } }); t.value = text; document.body.append(t); t.select();
@@ -148,6 +152,7 @@
     }
   };
   BF.pasteText = async function () {
+    if (IOSB) { try { const t = await ios('paste_text'); if (t != null) return t; } catch (e) { /* 改用網頁 */ } }
     if (BF.native && BF.native.paste_text) { try { const t = await BF.native.paste_text(); if (t != null) return t; } catch (e) { /* 改用網頁 */ } }
     return navigator.clipboard.readText();
   };
@@ -155,6 +160,10 @@
     const name = String(url || '').split('/').pop();
     if (BF.native && BF.native.copy_image) { try { if (await BF.native.copy_image(name)) return; } catch (e) { /* 改用網頁 */ } }
     const blob = await (await fetch(BF.mediaUrl(url))).blob();
+    if (IOSB) {                                          // 圖片轉 base64 交給 App 放進剪貼簿
+      const b64 = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.onerror = rej; fr.readAsDataURL(blob); });
+      if (await ios('copy_image', [b64])) return;
+    }
     let png = blob;
     if (blob.type !== 'image/png') {                     // 剪貼簿只收 PNG：先轉檔
       const img = await createImageBitmap(blob);

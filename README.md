@@ -20,7 +20,7 @@
 | macOS 12 以上（已公證） | ✅ v1.0.0 |
 | 線上版（HTML）| ✅ https://achir1015.github.io/zms-fbboard/ （資料存在瀏覽器；雲端用「這台裝置」或 Google 雲端） |
 | iPhone／iPad | ✅ v1.0.0 線上安裝：https://achir1015.github.io/zms-fbboard/ios/ （Ad Hoc，限登記過的裝置；建置：在 Mac 執行 `osascript ios/run-in-terminal.applescript "bash ~/Developer/zms-fbboard/ios/build-ipa.sh"`） |
-| Android | 規劃中 |
+| Android | ✅ v1.0.0 APK：https://github.com/achir1015/zms-fbboard/releases/latest （建置：`python android/build.py`，金鑰 android/zmsfbboard.jks 不進 git） |
 
 下載：[最新版 Release](https://github.com/achir1015/zms-fbboard/releases/latest)
 

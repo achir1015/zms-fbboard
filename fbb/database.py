@@ -8,9 +8,10 @@ import pymysql.cursors
 
 from .settings import Settings
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 UPGRADES = {
     # 版本號: [SQL…]（之後的版本在這裡加欄位，舊資料庫開啟時自動升級）
+    2: ["ALTER TABLE fb_board MODIFY `tag` VARCHAR(200) NOT NULL DEFAULT '' COMMENT '分類（逗號分隔，對應 fb_category 的名稱；可以多個）'"],
 }
 
 

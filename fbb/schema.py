@@ -58,7 +58,7 @@ TABLES = [
         ("title", "VARCHAR(120) NOT NULL", "標題"),
         ("body", "MEDIUMTEXT", "內容（HTML：文字、超連結、圖片、影音）"),
         ("fb_text", "TEXT", "貼到 FB 的文字（空白＝由內容自動轉成純文字）"),
-        ("tag", "VARCHAR(60) NOT NULL DEFAULT ''", "分類標籤"),
+        ("tag", "VARCHAR(200) NOT NULL DEFAULT ''", "分類（逗號分隔，對應 fb_category 的名稱；可以多個）"),
         ("allow_comment", "TINYINT NOT NULL DEFAULT 1", "線上留言板開放留言"),
         ("link_mode", "VARCHAR(10) NOT NULL DEFAULT 'end'", "線上留言板連結放在 FB 貼文的位置：end 文末、top 開頭、none 不放"),
         ("status", "VARCHAR(10) NOT NULL DEFAULT 'draft'", "draft 草稿、ready 可發送、closed 已結束（線上板停止留言）"),
@@ -69,6 +69,13 @@ TABLES = [
         ("created_at", "DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP", "建立時間"),
         ("updated_at", "DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP", "修改時間")],
      ["UNIQUE KEY ux_slug (slug)"]),
+    ("fb_category", "留言板分類（統計可以依分類看成效）", [
+        ("id", "INT NOT NULL AUTO_INCREMENT PRIMARY KEY", "流水號"),
+        ("name", "VARCHAR(30) NOT NULL", "分類名稱"),
+        ("color", "VARCHAR(10) NOT NULL DEFAULT '#4B5563'", "顏色"),
+        ("sort", "INT NOT NULL DEFAULT 0", "排序"),
+        ("created_at", "DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP", "建立時間")],
+     ["UNIQUE KEY ux_name (name)"]),
     ("fb_media", "留言板的圖片與影音檔", [
         ("id", "INT NOT NULL AUTO_INCREMENT PRIMARY KEY", "流水號"),
         ("board_id", "INT NOT NULL", "留言板"),

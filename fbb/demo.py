@@ -36,14 +36,14 @@ BOARDS = [
               "<p>詳細說明請看衛福部長照專區：<a href=\"https://1966.gov.tw/\">長照 2.0 官方網站</a></p>"
               "<p>下面是一段 5 秒的示範影片：</p>{video}"
               "<p>有問題歡迎在下面留言，我們會一一回覆 🙏</p>"),
-    dict(title="樹林社區歲末祈福暨環保市集", tag="活動", img="demo-market.jpg",
+    dict(title="樹林社區歲末祈福暨環保市集", tag="其他", img="demo-market.jpg",
          html="<h2>🎍 歲末祈福・環保市集・二手義賣</h2>"
               "<p>時間：<b>12 月 21 日（星期日）上午 9 點到 12 點</b><br>地點：樹林區社區活動中心前廣場</p>"
               "{img}"
               "<ul><li>環保餐具 DIY</li><li>二手衣物、書籍義賣（所得全數捐助急難救助）</li><li>祈福卡書寫與點燈</li></ul>"
               "<p>請自備環保杯與購物袋，一起疼惜大地 🌏</p>"
               "<p>報名表單：<a href=\"https://forms.gle/\">點這裡填寫報名表</a></p>"),
-    dict(title="慈園第八屆同學會 報名開跑！", tag="同學會", img="demo-reunion.jpg", audio="demo-voice.mp3",
+    dict(title="慈園第八屆同學會 報名開跑！", tag="其他", img="demo-reunion.jpg", audio="demo-voice.mp3",
          html="<h2>畢業好多年了，一起回來聚聚吧！</h2>"
               "<p>日期：明年 1 月 18 日（星期六）中午<br>地點：板橋某餐廳（確定後公告）<br>費用：每人 800 元</p>"
               "{img}"

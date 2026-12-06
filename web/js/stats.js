@@ -3,7 +3,7 @@
 (function () {
   const BF = window.BF;
   const { $, h, S } = BF;
-  const st = { board: '', days: 14, data: null };
+  const st = { board: '', days: 14, data: null, cat: '' };
 
   BF.views.stats = {
     async show() { await draw(); },
@@ -51,6 +51,17 @@
     grid.append(h('div', { class: 'card', id: 'st-daily' }, h('h3', {}, '每日趨勢（藍＝瀏覽、綠＝按讚、紅點＝留言）'), dailyChart(d.daily)));
     grid.append(h('div', { class: 'card', id: 'st-hours' }, h('h3', {}, '哪個時段最多人看？（發文挑這個時間）'), hourChart(d.hours)));
     body.append(grid);
+    // 分類統計（一個留言板有多個分類時，每個分類都算一次）
+    if (d.by_cat && d.by_cat.length) {
+      const maxC = Math.max(1, ...d.by_cat.map((c) => c.views));
+      const ct = h('table', { class: 'tbl' }, h('tr', {}, ['分類', '留言板', '已發社團', '線上瀏覽', '按讚', '留言', '未讀', 'FB 互動'].map((x) => h('th', {}, x))));
+      d.by_cat.forEach((c) => ct.append(h('tr', { class: 'click' + (st.cat === c.name ? ' on' : ''), title: '點一下：下面「各留言板」只看這個分類', onclick: () => { st.cat = st.cat === c.name ? '' : c.name; load(); } },
+        h('td', {}, h('span', { class: 'cat-tag', style: { '--c': c.color } }, c.name)), h('td', { class: 'r' }, c.boards), h('td', { class: 'r' }, c.posted),
+        h('td', {}, h('div', {}, BF.num(c.views)), h('div', { class: 'rbar' }, h('i', { style: { width: (c.views * 100 / maxC) + '%', background: c.color } }))),
+        h('td', { class: 'r' }, c.likes), h('td', { class: 'r' }, c.comments), h('td', { class: 'r' }, c.unread ? h('span', { class: 'badge bad' }, c.unread) : ''), h('td', { class: 'r' }, c.fb))));
+      body.append(h('div', { class: 'card', id: 'st-cats' }, h('h3', {}, '🏷 分類統計（哪一類內容反應最好）'), ct,
+        h('p', { class: 'hint' }, '一個留言板屬於多個分類時，每個分類都會算到；點一下分類，下面的「各留言板」就只列這個分類。')));
+    }
     // 各社團成效
     const maxV = Math.max(1, ...d.by_group.map((g) => g.views));
     const gt = h('table', { class: 'tbl' }, h('tr', {}, ['社團', '發佈', '線上瀏覽', '按讚', '留言', '觸及率', 'FB 心情／留言', '最近發佈'].map((x) => h('th', {}, x))));
@@ -60,12 +71,15 @@
       h('td', { class: 'r' }, g.fb_likes + '／' + g.fb_comments), h('td', {}, g.last_posted))));
     body.append(h('div', { class: 'card', id: 'st-groups' }, h('h3', {}, '👥 各社團成效（哪個社團反應最好）'), d.by_group.length ? gt : h('p', { class: 'hint' }, '還沒有發佈到社團的貼文')));
     // 各留言板 或 這個留言板的每一則發送
+    const tagsOf = (b) => String(b.tag || '').split(',').map((t) => t.trim()).filter(Boolean);
+    const boardsShown = d.by_board.filter((b) => !st.cat || (st.cat === '（未分類）' ? !tagsOf(b).length : tagsOf(b).includes(st.cat)));
     if (d.by_board.length) {
       const bt = h('table', { class: 'tbl' }, h('tr', {}, ['留言板', '狀態', '已發社團', '瀏覽', '按讚', '留言', '未讀'].map((x) => h('th', {}, x))));
-      d.by_board.forEach((b) => bt.append(h('tr', { class: 'click', onclick: () => { st.board = String(b.id); $('#st-board').value = st.board; load(); } },
+      boardsShown.forEach((b) => bt.append(h('tr', { class: 'click', onclick: () => { st.board = String(b.id); $('#st-board').value = st.board; load(); } },
         h('td', {}, h('b', {}, b.title)), h('td', {}, BF.boardStatus(b.status)), h('td', { class: 'r' }, b.posted), h('td', { class: 'r' }, b.views), h('td', { class: 'r' }, b.likes), h('td', { class: 'r' }, b.comments),
         h('td', { class: 'r' }, b.unread ? h('span', { class: 'badge bad' }, b.unread) : ''))));
-      body.append(h('div', { class: 'card' }, h('h3', {}, '📝 各留言板（點一下看細節）'), bt));
+      body.append(h('div', { class: 'card', id: 'st-boards' }, h('h3', {}, '📝 各留言板（點一下看細節）' + (st.cat ? '：只看「' + st.cat + '」' : ''),
+        st.cat ? h('button', { class: 'btn sm', style: { marginLeft: '8px' }, onclick: () => { st.cat = ''; load(); } }, '看全部') : null), bt));
     }
     if (d.posts.length) {
       const pt = h('table', { class: 'tbl' }, h('tr', {}, ['社團', '原先發佈日期', '線上瀏覽', '線上留言', 'FB 心情', 'FB 留言', 'FB 分享', ''].map((x) => h('th', {}, x))));

@@ -93,7 +93,7 @@
   }
 
   // ================================================================ 資料（記憶體＋IndexedDB）
-  const TABLES = ['user', 'audit', 'group', 'board', 'media', 'batch', 'post', 'event', 'comment', 'cl_board', 'cl_event', 'cl_media'];
+  const TABLES = ['user', 'audit', 'group', 'category', 'board', 'media', 'batch', 'post', 'event', 'comment', 'cl_board', 'cl_event', 'cl_media'];
   const KEYS = ['meta', 'ids', 'sessions', 'prefs'].concat(TABLES);
   let D = null;
   const dirty = new Set();
@@ -158,6 +158,18 @@
     D.meta.cfg = D.meta.cfg || {};
     D.meta.company = D.meta.company || { name: '' };
     D.meta.sync = D.meta.sync || {};
+    if (!D.meta.seed_categories) {                 // 內定範例分類（照「資料助秘專案彙整」的專案分類），只寫入一次
+      if (!D.category.length) DEFAULT_CATEGORIES.forEach(([name, color], i) => { D.ids.category = i + 1; D.category.push({ id: i + 1, name, color, sort: i + 1, created_at: nowS() }); });
+      for (const b of D.board) {                    // 舊版留言板已經填的分類標籤也加進分類清單
+        if (b.demo) continue;
+        for (let t of String(b.tag || '').replace(/[，、]/g, ',').split(',')) {
+          t = t.trim().slice(0, 30);
+          if (t && !D.category.some((c) => c.name === t)) { D.ids.category = (D.ids.category || 0) + 1; D.category.push({ id: D.ids.category, name: t, color: '#4B5563', sort: 100 + D.category.length, created_at: nowS() }); }
+        }
+      }
+      D.meta.seed_categories = 1;
+      dirty.add('category'); dirty.add('ids'); dirty.add('meta');
+    }
     myRev = localStorage.getItem('fbb_rev') || '';
     await refreshBlobs();
   }
@@ -416,6 +428,66 @@
     return { added: added.length, names: added.map((g) => g.name) };
   }
 
+  // ================================================================ 分類（照 fbb/board.py）
+  const DEFAULT_CATEGORIES = [['小柯機器人', '#DB2777'], ['資料助秘', '#DC2626'], ['工具軟體', '#7C3AED'], ['長照', '#D97706'],
+    ['遊戲', '#7C3AED'], ['ESP32-S3', '#16A34A'], ['眼動鼠', '#0891B2'], ['3D列印', '#2563EB'], ['影音編輯', '#D97706'],
+    ['語音創意', '#DC2626'], ['歌曲創意', '#16A34A'], ['勞保', '#2563EB'], ['其他', '#4B5563']];
+  function splitTags(t) {
+    const out = [];
+    for (let x of String(t || '').replace(/[，、]/g, ',').split(',')) { x = x.trim().slice(0, 30); if (x && !out.includes(x)) out.push(x); }
+    return out;
+  }
+  function categories() {
+    const cnt = {};
+    for (const b of D.board) for (const n of splitTags(b.tag)) cnt[n] = (cnt[n] || 0) + 1;
+    return D.category.slice().sort((a, b) => a.sort - b.sort || a.id - b.id).map((c) => ({ id: c.id, name: c.name, color: c.color, sort: c.sort, boards: cnt[c.name] || 0 }));
+  }
+  function retag(fn) {
+    for (const b of D.board) { const old = splitTags(b.tag), nw = fn(old); if (nw.join(',') !== old.join(',')) { b.tag = nw.join(',').slice(0, 200); touch('board'); } }
+  }
+  function saveCategory(d) {
+    need('BOARD');
+    const name = String(d.name || '').trim().replace(/,/g, '，').slice(0, 30);
+    if (!name) throw bad('請輸入分類名稱');
+    const color = String(d.color || '#4B5563').slice(0, 10);
+    const dup = D.category.find((c) => c.name === name);
+    let cid;
+    if (d.id) {
+      const c = byId('category', d.id); if (!c) throw bad('找不到這個分類');
+      if (dup && dup.id !== c.id) throw bad('已經有「' + name + '」這個分類');
+      const old = c.name;
+      c.name = name; c.color = color; touch('category'); cid = c.id;
+      if (old !== name) retag((tags) => tags.map((t) => (t === old ? name : t)));
+    } else {
+      if (dup) throw bad('已經有「' + name + '」這個分類');
+      cid = ins('category', { name, color, sort: Math.max(0, ...D.category.map((c) => c.sort)) + 1, created_at: nowS() });
+    }
+    log('category_save', cid, name);
+    return cid;
+  }
+  function deleteCategory(cid) {
+    need('BOARD');
+    const c = byId('category', cid); if (!c) return false;
+    delWhere('category', (x) => x.id === c.id);
+    retag((tags) => tags.filter((t) => t !== c.name));
+    log('category_delete', c.id, c.name);
+    return true;
+  }
+  function statsByCategory() {
+    const out = new Map(categories().map((c) => [c.name, { name: c.name, color: c.color, boards: 0, posted: 0, views: 0, likes: 0, comments: 0, unread: 0, fb: 0 }]));
+    for (const b of boards()) {
+      const fb = sum(D.post.filter((p) => p.board_id === b.id && p.status === 'posted'), (p) => int(p.fb_likes) + int(p.fb_comments) + int(p.fb_shares));
+      const tags = splitTags(b.tag);
+      for (const t of tags.length ? tags : ['（未分類）']) {
+        if (!out.has(t)) out.set(t, { name: t, color: '#adb5bd', boards: 0, posted: 0, views: 0, likes: 0, comments: 0, unread: 0, fb: 0, extra: 1 });
+        const o = out.get(t);
+        o.boards++; o.fb += fb;
+        for (const k of ['posted', 'views', 'likes', 'comments', 'unread']) o[k] += int(b[k]);
+      }
+    }
+    return [...out.values()].filter((o) => o.boards);
+  }
+
   // ================================================================ 留言板
   const mediaOf = (bid) => D.media.filter((m) => m.board_id === bid).sort((a, b) => a.id - b.id);
   function boards(status) {
@@ -443,7 +515,7 @@
     const body = cleanHtml(d.body || '');
     if (body.length > 4 * 1024 * 1024) throw bad('內容太大：圖片請用「插入圖片」加入，不要直接貼上很大的圖');
     if (body.includes('data:image')) throw bad('內容裡有直接貼上的圖片，請改用「插入圖片」按鈕加入（才能上傳到線上留言板）');
-    const vals = { title: title.slice(0, 120), body, fb_text: String(d.fb_text || '').trim().slice(0, 8000), tag: String(d.tag || '').slice(0, 60), allow_comment: flag(d.allow_comment, 1),
+    const vals = { title: title.slice(0, 120), body, fb_text: String(d.fb_text || '').trim().slice(0, 8000), tag: splitTags(d.tag).join(',').slice(0, 200), allow_comment: flag(d.allow_comment, 1),
       link_mode: ['end', 'top', 'none'].includes(d.link_mode) ? d.link_mode : 'end', status: ['draft', 'ready', 'closed'].includes(d.status) ? d.status : 'draft' };
     let bid;
     if (d.id) {
@@ -794,8 +866,8 @@
       if (o) o.likes += likeVal(e);
     }
     for (const c of cm) { if (c.at >= sinceS) { const o = dmap[c.at.slice(0, 10)]; if (o) o.comments++; } }
-    const byBoard = boardId ? [] : boards().map((b) => ({ id: b.id, title: b.title, views: b.views, likes: b.likes, comments: b.comments, unread: b.unread, posted: b.posted, status: b.status }));
-    return { kpi, by_group: byGroup, by_board: byBoard, posts: boardId ? posts({ board_id: boardId, status: 'posted', limit: 200 }) : [], daily, hours,
+    const byBoard = boardId ? [] : boards().map((b) => ({ id: b.id, title: b.title, views: b.views, likes: b.likes, comments: b.comments, unread: b.unread, posted: b.posted, status: b.status, tag: b.tag }));
+    return { kpi, by_group: byGroup, by_board: byBoard, by_cat: boardId ? [] : statsByCategory(), posts: boardId ? posts({ board_id: boardId, status: 'posted', limit: 200 }) : [], daily, hours,
       latest: comments({ board_id: boardId, limit: 8 }), last_sync: D.meta.sync.at || '' };
   }
   function live() {
@@ -838,11 +910,11 @@
       html: '<h2>家裡有長輩需要照顧，照顧者也需要休息</h2><p>長照 2.0 的<b>喘息服務</b>，可以請照顧服務員到家裡幫忙，或讓長輩到日照中心、機構住幾天，讓主要照顧者喘口氣。</p>{img}' +
         '<h3>申請三步驟</h3><ol><li>撥打長照專線 <b>1966</b>（前 5 分鐘免費）</li><li>照管專員到家評估失能等級</li><li>個管師幫你擬定照顧計畫、安排服務</li></ol>' +
         '<p>詳細說明請看衛福部長照專區：<a href="https://1966.gov.tw/">長照 2.0 官方網站</a></p><p>下面是一段 5 秒的示範影片：</p>{video}<p>有問題歡迎在下面留言，我們會一一回覆 🙏</p>' },
-    { title: '樹林社區歲末祈福暨環保市集', tag: '活動', img: 'demo-market.jpg',
+    { title: '樹林社區歲末祈福暨環保市集', tag: '其他', img: 'demo-market.jpg',
       html: '<h2>🎍 歲末祈福・環保市集・二手義賣</h2><p>時間：<b>12 月 21 日（星期日）上午 9 點到 12 點</b><br>地點：樹林區社區活動中心前廣場</p>{img}' +
         '<ul><li>環保餐具 DIY</li><li>二手衣物、書籍義賣（所得全數捐助急難救助）</li><li>祈福卡書寫與點燈</li></ul><p>請自備環保杯與購物袋，一起疼惜大地 🌏</p>' +
         '<p>報名表單：<a href="https://forms.gle/">點這裡填寫報名表</a></p>' },
-    { title: '慈園第八屆同學會 報名開跑！', tag: '同學會', img: 'demo-reunion.jpg', audio: 'demo-voice.mp3',
+    { title: '慈園第八屆同學會 報名開跑！', tag: '其他', img: 'demo-reunion.jpg', audio: 'demo-voice.mp3',
       html: '<h2>畢業好多年了，一起回來聚聚吧！</h2><p>日期：明年 1 月 18 日（星期六）中午<br>地點：板橋某餐廳（確定後公告）<br>費用：每人 800 元</p>{img}' +
         '<p>請在下面留言「+1」並寫上姓名，方便統計人數；也歡迎留下近況、想念的老師 😊</p><p>聽聽班代的邀請：</p>{audio}' },
   ];
@@ -1102,6 +1174,10 @@
     async groups() { if (!can('SEND', 1)) need('GROUP', 1); return groups(); },
     async group_save(b) { return { id: saveGroup(b) }; },
     async group_delete(b) { return { result: deleteGroup(b.id) }; },
+    async categories() { return categories(); },
+    async category_save(b) { return { id: saveCategory(b) }; },
+    async category_delete(b) { return { result: deleteCategory(b.id) }; },
+    async category_sort(b) { need('BOARD'); (b.ids || []).forEach((id, i) => { const c = byId('category', id); if (c) { c.sort = i + 1; touch('category'); } }); return { result: true }; },
     async group_import(b) { return groupImport(b.text); },
     // ---- 留言板
     async boards(q) { if (!(can('SEND', 1) || can('STAT', 1))) need('BOARD', 1); return boards(q.status || ''); },

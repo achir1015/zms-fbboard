@@ -198,6 +198,23 @@ def api_group_delete(h, q, body):
     return dict(result=_sess(h, q).delete_group(int(body["id"])))
 
 
+# ==================================================================== 分類
+def api_categories(h, q, body):
+    return _sess(h, q).categories()
+
+
+def api_category_save(h, q, body):
+    return dict(id=_sess(h, q).save_category(body))
+
+
+def api_category_delete(h, q, body):
+    return dict(result=_sess(h, q).delete_category(int(body["id"])))
+
+
+def api_category_sort(h, q, body):
+    return dict(result=_sess(h, q).sort_categories(body.get("ids") or []))
+
+
 def api_group_import(h, q, body):
     """一次貼上多個社團：一行網址、一行名稱（或「名稱 網址」同一行）。"""
     a = _sess(h, q)
@@ -643,7 +660,7 @@ def api_pub_comment(h, q, body):
 
 
 ROUTES = {n[4:]: f for n, f in globals().items() if n.startswith("api_") and callable(f)}
-GET_OK = {"state", "users", "audit", "last_user", "pref", "cfg", "groups", "boards", "board", "batches", "posts",
+GET_OK = {"state", "users", "audit", "last_user", "pref", "cfg", "groups", "categories", "boards", "board", "batches", "posts",
           "stats", "comments", "live", "export", "net_info", "qr", "update_check", "gas_code", "pub_board"}
 NO_SESSION = {"state", "setup", "login", "logout", "last_user"} | PUBLIC_API
 

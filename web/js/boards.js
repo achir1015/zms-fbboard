@@ -3,7 +3,7 @@
 (function () {
   const BF = window.BF;
   const { $, h, S } = BF;
-  const st = { filter: '', editing: null };
+  const st = { filter: '', cat: '', editing: null };
 
   BF.views.boards = { async show() { if (st.editing) return; await list(); } };
   BF.editBoard = (id) => { BF.go('boards'); edit(id); };
@@ -13,17 +13,27 @@
     st.editing = null;
     const root = $('#v-boards');
     root.innerHTML = '';
-    const rows = await BF.get('boards', st.filter ? { status: st.filter } : null);
+    const [all, cats] = await Promise.all([BF.get('boards', st.filter ? { status: st.filter } : null), BF.get('categories').catch(() => [])]);
+    const tagsOf = (b) => String(b.tag || '').split(',').map((t) => t.trim()).filter(Boolean);
+    const rows = all.filter((b) => !st.cat || (st.cat === '-' ? !tagsOf(b).length : tagsOf(b).includes(st.cat)));
     const can = BF.can('BOARD', 2);
+    const names = cats.map((c) => c.name);
+    const extra = [...new Set(all.flatMap(tagsOf))].filter((t) => !names.includes(t));   // 舊的、不在分類清單裡的標籤
+    const used = cats.filter((c) => c.boards > 0).concat(extra.map((t) => ({ name: t, color: '#adb5bd', boards: all.filter((b) => tagsOf(b).includes(t)).length })));
+    const catBar = h('div', { class: 'cat-bar', id: 'bd-cats' }, h('span', { class: 'hint' }, '分類：'),
+      [['', '全部', null, all.length]].concat(used.map((c) => [c.name, c.name, c.color, c.boards]), all.some((b) => !tagsOf(b).length) ? [['-', '未分類', '#adb5bd', all.filter((b) => !tagsOf(b).length).length]] : [])
+        .map(([v, t, color, n]) => h('button', { class: 'cat-chip' + (st.cat === v ? ' on' : ''), style: color ? { '--c': color } : null, onclick: () => { st.cat = v; list(); } }, t + ' ' + n)),
+      can ? h('button', { class: 'btn sm', id: 'bd-catman', onclick: () => BF.manageCategories(list) }, '🏷 分類管理') : null);
     const seg = h('div', { class: 'seg' }, [['', '全部'], ['draft', '草稿'], ['ready', '可發送'], ['closed', '已結束']].map(([v, t]) => h('button', { class: st.filter === v ? 'on' : '', onclick: () => { st.filter = v; list(); } }, t)));
     root.append(h('div', { class: 'toolbar', id: 'bd-bar' }, h('b', { style: { fontSize: '18px' } }, '📝 留言板'), seg, h('div', { class: 'spacer' }),
-      can ? h('button', { class: 'btn primary', id: 'bd-new', onclick: () => edit(null) }, '＋ 新增留言板') : null));
+      can ? h('button', { class: 'btn primary', id: 'bd-new', onclick: () => edit(null) }, '＋ 新增留言板') : null), catBar);
+    const catColor = Object.fromEntries(cats.map((c) => [c.name, c.color]));
     const grid = h('div', { class: 'bd-grid', id: 'bd-grid' });
     if (!rows.length) grid.append(h('div', { class: 'empty' }, '還沒有留言板。按右上「新增留言板」開始寫第一則，或到「系統設定」載入虛擬範例。'));
     rows.forEach((b) => grid.append(h('div', { class: 'card bd-card' },
       h('div', { class: 'bd-cover', onclick: () => edit(b.id), style: b.cover ? { backgroundImage: 'url(' + BF.mediaUrl('/media/' + b.cover) + ')' } : null }, b.cover ? null : h('span', {}, '📝')),
       h('div', { class: 'bd-info' },
-        h('div', { class: 'row' }, BF.boardStatus(b.status), b.demo ? h('span', { class: 'badge info' }, '範例') : null, b.tag ? h('span', { class: 'hint' }, '#' + b.tag) : null),
+        h('div', { class: 'row' }, BF.boardStatus(b.status), b.demo ? h('span', { class: 'badge info' }, '範例') : null, tagsOf(b).map((t) => h('span', { class: 'cat-tag', style: { '--c': catColor[t] || '#adb5bd' } }, t))),
         h('h3', { onclick: () => edit(b.id) }, b.title),
         h('div', { class: 'bd-nums' }, h('span', { title: '已發佈到幾個社團' }, '🚀 ' + b.posted + (b.posts > b.posted ? '／' + b.posts : '')), h('span', {}, '👁 ' + b.views), h('span', {}, '👍 ' + b.likes),
           h('span', {}, '💬 ' + b.comments), b.unread ? h('span', { class: 'badge bad' }, '新 ' + b.unread) : null),
@@ -68,7 +78,7 @@
       T('▶ YouTube', '插入 YouTube 影片連結', youtube), T('😊', '表情符號', (e) => emoji(e.currentTarget)),
       h('span', { class: 'sep' }), T('↶', '復原', cmd('undo')), T('⌫', '清除格式', cmd('removeFormat')));
     const status = BF.sel([['draft', '草稿（還在寫）'], ['ready', '可發送'], ['closed', '已結束（線上板停止留言）']], b.status);
-    const tag = BF.inp(b.tag, { placeholder: '例：活動、長照' });
+    const tag = BF.catPicker(b.tag, () => changed());
     const [acL, ac] = BF.chk('線上留言板開放留言', b.allow_comment);
     const lm = BF.sel([['end', '連結放在文末（建議）'], ['top', '連結放在最前面'], ['none', '不附連結（只貼文字，沒有統計）']], b.link_mode);
     const fbText = h('textarea', { class: 'inp', rows: 6, id: 'ed-fbtext', placeholder: '空白＝自動用「【標題】＋內容」轉成純文字。\n自己寫可以用 {社團}、{標題} 代入。' });
@@ -85,12 +95,13 @@
         h('div', { class: 'ed-left' }, title, can ? toolbar : null, ed, fileIn,
           h('div', { class: 'hint' }, '提示：圖片可以直接拖進編輯區或按 ' + BF.mod + '+V 貼上；超連結選取文字後按「🔗 超連結」。'), mediaBox),
         h('div', { class: 'ed-right card' },
-          h('div', { class: 'grid2' }, BF.field('狀態', status), BF.field('分類標籤', tag)), acL, BF.field('線上留言板連結', lm),
+          h('div', { class: 'grid2' }, BF.field('狀態', status), h('div', {})), BF.field('分類（可以選多個，統計可依分類看成效）', tag), acL, BF.field('線上留言板連結', lm),
           BF.field('貼到 FB 的文字（可自訂）', fbText),
+          can ? h('div', { class: 'row' }, h('button', { class: 'btn ai-btn', id: 'ed-ai', onclick: aiHelp }, '✨ AI 內容優化'), h('span', { class: 'hint' }, '發送前請 AI 幫忙潤飾標題與貼文文字')) : null,
           h('div', { class: 'row' }, h('b', {}, '📘 FB 貼文預覽'), h('div', { class: 'spacer' }), grpSel),
           preview, h('p', { class: 'hint' }, 'FB 社團貼文只能放純文字，所以圖片影片要在發送時另外貼上（程式會幫你複製）；完整的排版、圖片、影片都在線上留言板，大家點連結就看得到，還能按讚留言，程式會即時統計。'))));
     const changed = () => { dirty = true; schedulePreview(); };
-    [title, tag, fbText].forEach((x) => x.addEventListener('input', changed));
+    [title, fbText].forEach((x) => x.addEventListener('input', changed));
     [status, lm, grpSel, ac].forEach((x) => x.addEventListener('change', changed));
     ed.addEventListener('input', changed);
     ed.addEventListener('paste', onPaste);
@@ -105,7 +116,7 @@
       try { const r = await BF.api('fb_preview', { board: val(), group_id: grpSel.value || null }); preview.textContent = r.text; } catch (e) { preview.textContent = e.message; }
     }, 350); }
     function val() {
-      return { id: b.id, title: title.value.trim(), body: cleanBody(ed.innerHTML), fb_text: fbText.value, tag: tag.value.trim(), allow_comment: ac.checked ? 1 : 0,
+      return { id: b.id, title: title.value.trim(), body: cleanBody(ed.innerHTML), fb_text: fbText.value, tag: tag.value, allow_comment: ac.checked ? 1 : 0,
         link_mode: lm.value, status: status.value, slug: b.slug, media_ids: newMedia, demo: b.demo };
     }
     async function save(thenSend) {
@@ -117,6 +128,17 @@
         if (thenSend) { st.editing = null; BF.newBatch({ boards: [r.id] }); }
         else { const nb = await BF.get('board', { id: r.id }); Object.assign(b, nb); }
       } catch (e) { BF.err(e); }
+    }
+    async function aiHelp() {
+      const g = grpSel.value ? grpSel.options[grpSel.selectedIndex].textContent : '';
+      let text = fbText.value.trim();
+      if (!text) { try { text = (await BF.api('fb_preview', { board: Object.assign(val(), { link_mode: 'none' }), group_id: null })).text; } catch (e) { text = ed.innerText; } }
+      await BF.aiOptimize({ title: title.value.trim(), text, body: ed.innerHTML, group: g, onApply: (r) => {
+        if (r.title) title.value = r.title.slice(0, 120);
+        if (r.text != null) fbText.value = r.text;
+        if (r.body != null) ed.innerHTML = r.body;
+        changed();
+      } });
     }
     async function back() {
       if (dirty && can && !(await BF.confirm('內容還沒儲存，確定要離開嗎？', '不儲存離開', true))) return;
@@ -189,4 +211,60 @@
   // 編輯區內的媒體網址（線上版要換成瀏覽器內的網址）
   function fixMedia(html) { return BF.LOCAL && BF.LOCAL.fixHtml ? BF.LOCAL.fixHtml(html) : html; }
   function cleanBody(html) { return BF.LOCAL && BF.LOCAL.unfixHtml ? BF.LOCAL.unfixHtml(html) : html; }
+
+  // ================================================================ 分類
+  // 分類選擇器：顯示所有分類的小方塊，點一下選取／取消；value 是「長照,資料助秘」
+  BF.catPicker = function (value, onChange) {
+    const sel = String(value || '').split(',').map((t) => t.trim()).filter(Boolean);
+    const box = h('div', { class: 'cat-pick', id: 'ed-cats' });
+    Object.defineProperty(box, 'value', { get: () => sel.join(',') });
+    async function draw() {
+      const cats = await BF.get('categories').catch(() => []);
+      box.innerHTML = '';
+      const names = cats.map((c) => c.name);
+      cats.concat(sel.filter((t) => !names.includes(t)).map((t) => ({ name: t, color: '#adb5bd' }))).forEach((c) => {
+        const b = h('button', { type: 'button', class: 'cat-chip' + (sel.includes(c.name) ? ' on' : ''), style: { '--c': c.color }, onclick: () => {
+          const i = sel.indexOf(c.name); if (i >= 0) sel.splice(i, 1); else sel.push(c.name);
+          b.classList.toggle('on'); onChange && onChange();
+        } }, c.name);
+        box.append(b);
+      });
+      if (BF.can('BOARD', 2)) box.append(h('button', { type: 'button', class: 'cat-chip add', onclick: async () => {
+        const name = await BF.prompt('新增分類', '', '分類名稱');
+        if (!name || !name.trim()) return;
+        try { await BF.api('category_save', { name: name.trim(), color: PALETTE[cats.length % PALETTE.length] }); sel.push(name.trim().replace(/,/g, '，')); onChange && onChange(); draw(); } catch (e) { BF.err(e); }
+      } }, '＋ 新分類'));
+    }
+    draw();
+    return box;
+  };
+  const PALETTE = ['#2563EB', '#16A34A', '#D97706', '#DC2626', '#7C3AED', '#0891B2', '#DB2777', '#4B5563'];
+
+  BF.manageCategories = async function (after) {
+    const body = h('div', { id: 'cat-man' });
+    async function draw() {
+      const cats = await BF.get('categories');
+      body.innerHTML = '';
+      body.append(h('p', { class: 'hint', style: { marginTop: 0 } }, '內定的分類是照「資料助秘專案彙整」的專案分類，可以改名、改顏色、刪除或新增。改名時留言板上的分類會一起改；刪除分類不會刪留言板。'));
+      const tb = h('table', { class: 'tbl' }, h('tr', {}, h('th', {}, '顏色'), h('th', {}, '分類名稱'), h('th', { class: 'r' }, '留言板'), h('th', {}, '')));
+      cats.forEach((c, idx) => {
+        const name = BF.inp(c.name, { maxlength: 30, style: { width: '100%' } });
+        const color = h('input', { type: 'color', value: c.color, class: 'clr' });
+        const save = async () => { if (name.value.trim() === c.name && color.value.toLowerCase() === c.color.toLowerCase()) return; try { await BF.api('category_save', { id: c.id, name: name.value, color: color.value }); draw(); } catch (e) { BF.err(e); name.value = c.name; } };
+        name.addEventListener('change', save); color.addEventListener('change', save);
+        const move = async (d) => { const ids = cats.map((x) => x.id); const j = idx + d; if (j < 0 || j >= ids.length) return; [ids[idx], ids[j]] = [ids[j], ids[idx]]; await BF.api('category_sort', { ids }); draw(); };
+        tb.append(h('tr', {}, h('td', {}, color), h('td', {}, name), h('td', { class: 'r' }, c.boards),
+          h('td', { class: 'nowrap' }, h('button', { class: 'btn sm', title: '往上', onclick: () => move(-1) }, '▲'), h('button', { class: 'btn sm', title: '往下', onclick: () => move(1) }, '▼'),
+            h('button', { class: 'btn sm danger', onclick: async () => { if (await BF.confirm('刪除分類「' + c.name + '」？' + (c.boards ? '（' + c.boards + ' 個留言板會拿掉這個分類，留言板本身不會刪除）' : ''), '刪除', true)) { await BF.api('category_delete', { id: c.id }).catch(BF.err); draw(); } } }, '刪除'))));
+      });
+      const nn = BF.inp('', { placeholder: '新分類名稱', maxlength: 30, id: 'cat-new' });
+      body.append(tb, h('div', { class: 'row', style: { marginTop: '8px' } }, nn, h('button', { class: 'btn primary', onclick: async () => {
+        if (!nn.value.trim()) return;
+        try { await BF.api('category_save', { name: nn.value, color: PALETTE[cats.length % PALETTE.length] }); draw(); } catch (e) { BF.err(e); }
+      } }, '＋ 新增')));
+    }
+    await draw();
+    await BF.dialog({ title: '🏷 分類管理', width: '600px', body, buttons: [{ label: '完成', primary: true, value: true }] });
+    if (after) after();
+  };
 })();

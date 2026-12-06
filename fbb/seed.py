@@ -44,9 +44,32 @@ DEFAULT_CFG = {
 }
 
 
+# 內定範例分類（照「資料助秘專案彙整」的專案分類）；只在第一次寫入，之後使用者刪改不會再補回來
+DEFAULT_CATEGORIES = [
+    ("小柯機器人", "#DB2777"), ("資料助秘", "#DC2626"), ("工具軟體", "#7C3AED"), ("長照", "#D97706"),
+    ("遊戲", "#7C3AED"), ("ESP32-S3", "#16A34A"), ("眼動鼠", "#0891B2"), ("3D列印", "#2563EB"),
+    ("影音編輯", "#D97706"), ("語音創意", "#DC2626"), ("歌曲創意", "#16A34A"), ("勞保", "#2563EB"), ("其他", "#4B5563"),
+]
+
+
 def seed_all(db, first=False):
     """每次開啟都會補上缺的參考資料（INSERT IGNORE，不覆蓋使用者修改過的內容）。"""
     import json
     db.exec("INSERT IGNORE INTO sys_company (id, name) VALUES (1, '')")
     db.exec_many("INSERT IGNORE INTO sys_meta (k, v) VALUES (%s, %s)",
                  [("cfg:" + k, json.dumps(v, ensure_ascii=False)) for k, v in DEFAULT_CFG.items()])
+    if not db.value("SELECT v FROM sys_meta WHERE k='seed:categories'"):
+        if not db.value("SELECT COUNT(*) FROM fb_category"):
+            db.exec_many("INSERT IGNORE INTO fb_category (name, color, sort) VALUES (%s, %s, %s)",
+                         [(n, c, i + 1) for i, (n, c) in enumerate(DEFAULT_CATEGORIES)])
+        # 舊版留言板已經填的分類標籤也加進分類清單（排在後面）
+        names = {r["name"] for r in db.rows("SELECT name FROM fb_category")}
+        extra = []
+        for r in db.rows("SELECT tag FROM fb_board WHERE tag<>'' AND demo=0"):
+            for t in str(r["tag"]).replace("，", ",").replace("、", ",").split(","):
+                t = t.strip()[:30]
+                if t and t not in names and t not in extra:
+                    extra.append(t)
+        db.exec_many("INSERT IGNORE INTO fb_category (name, color, sort) VALUES (%s, '#4B5563', %s)",
+                     [(t, 100 + i) for i, t in enumerate(extra)])
+        db.exec("REPLACE INTO sys_meta (k, v) VALUES ('seed:categories', '1')")

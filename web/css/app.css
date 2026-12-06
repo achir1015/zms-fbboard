@@ -76,7 +76,7 @@ code { background: var(--bg3); padding: 1px 6px; border-radius: 4px; -webkit-use
 @media (max-width: 760px) {
   .body { flex-direction: column-reverse; }
   .nav { width: auto; flex-direction: row; overflow-x: auto; padding: 4px; padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
-  .nav button { min-width: 64px; }
+  .nav button { min-width: 0; flex: 1 1 0; font-size: 12px; padding: 6px 0; }
   #v-pos.show { flex-direction: column; }
   .view { overflow: hidden; }
   .pos-left { min-height: 0; }
@@ -187,3 +187,26 @@ tr.overdue td { background: #fff0f0; }
   .sd-batches { margin: 0 14px 10px; max-height: 200px; }
 }
 @media (max-width: 900px) and (min-width: 761px) { .nav { width: 70px; } }
+
+/* 分類 */
+.cat-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 12px 8px; }
+.cat-chip { --c: #1877f2; border: 1.5px solid var(--c); background: #fff; color: var(--c); border-radius: 99px; padding: 4px 11px; font-size: 13px; font-weight: 700; cursor: pointer; }
+.cat-chip.on { background: var(--c); color: #fff; }
+.cat-chip.add { --c: #868e96; border-style: dashed; }
+.cat-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.cat-tag { --c: #868e96; display: inline-block; background: var(--c); color: #fff; border-radius: 6px; padding: 1px 8px; font-size: 12px; font-weight: 700; margin-right: 4px; }
+input.clr { width: 38px; height: 30px; border: 0; padding: 0; background: none; cursor: pointer; }
+tr.click.on td { background: #e7f0ff; }
+/* AI 內容優化 */
+.ai-btn { background: linear-gradient(90deg, #7c3aed, #db2777); color: #fff; border: 0; font-weight: 700; }
+.ai-goals { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 8px; }
+.chip-pick { border: 1.5px solid #adb5bd; background: #fff; color: #495057; border-radius: 99px; padding: 5px 12px; font-size: 14px; cursor: pointer; }
+.chip-pick.on { border-color: #7c3aed; background: #7c3aed; color: #fff; }
+.ai-result:not(:empty) { margin-top: 12px; border-top: 1px dashed #ced4da; padding-top: 8px; }
+.ai-check { list-style: none; padding: 0; margin: 6px 0; }
+.ai-check li { padding: 3px 0; }
+.ai-check .ai-bad { color: #c92a2a; font-weight: 700; } .ai-check .ai-warn { color: #b35c00; }
+.ai-tips { background: #f3f0ff; border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
+.ai-body { max-height: 320px; overflow: auto; border: 1px solid #dee2e6; border-radius: 8px; padding: 8px 12px; background: #fff; }
+.ai-body img, .ai-body video { max-width: 100%; max-height: 180px; }
+.ai-pre { margin-top: 10px; }

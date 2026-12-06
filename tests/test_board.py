@@ -180,3 +180,23 @@ def test_http_public_page(bd):
 
 def test_gas_id():
     assert gas_id("https://script.google.com/macros/s/AKfycbXYZ/exec") == "AKfycbXYZ"
+
+
+def test_categories_and_stats(bd):
+    cats = bd.categories()
+    names = [c["name"] for c in cats]
+    assert names[:4] == ["小柯機器人", "資料助秘", "工具軟體", "長照"] and len(names) == 13   # 內定範例分類
+    care = next(c for c in cats if c["name"] == "長照")
+    assert care["boards"] >= 1
+    bid = bd.save_board(dict(title="分類測試", body="<p>x</p>", tag="資料助秘，工具軟體, 資料助秘"))
+    assert bd.board(bid)["tag"] == "資料助秘,工具軟體"
+    cid = next(c["id"] for c in bd.categories() if c["name"] == "工具軟體")
+    bd.save_category(dict(id=cid, name="軟體工具", color="#123456"))       # 改名：留言板跟著改
+    assert bd.board(bid)["tag"] == "資料助秘,軟體工具"
+    with pytest.raises(BizError):
+        bd.save_category(dict(name="資料助秘"))
+    by = {c["name"]: c for c in bd.stats()["by_cat"]}
+    assert by["長照"]["views"] > 0 and by["資料助秘"]["boards"] >= 1
+    bd.delete_category(cid)
+    assert bd.board(bid)["tag"] == "資料助秘"
+    bd.delete_board(bid)

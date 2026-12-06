@@ -41,6 +41,15 @@ def media_dir():
     return d
 
 
+def split_tags(t):
+    """「長照, 資料助秘，長照」→ ['長照', '資料助秘']（去空白、去重複、保留順序）"""
+    out = []
+    for x in str(t or "").replace("，", ",").replace("、", ",").split(","):
+        x = x.strip()[:30]
+        if x and x not in out:
+            out.append(x)
+    return out
+
 def _fmt(t, f="%Y-%m-%d %H:%M"):
     return t.strftime(f) if t else ""
 
@@ -202,6 +211,66 @@ class Board(Base):
         self.log("group_delete", gid)
         return "deleted"
 
+    # ================================================================ 分類
+    def categories(self):
+        """分類清單＋每個分類有幾個留言板（留言板可以有多個分類）"""
+        cats = self.db.rows("SELECT id, name, color, sort FROM fb_category ORDER BY sort, id")
+        cnt = {}
+        for r in self.db.rows("SELECT tag FROM fb_board"):
+            for n in split_tags(r["tag"]):
+                cnt[n] = cnt.get(n, 0) + 1
+        for c in cats:
+            c["boards"] = cnt.get(c["name"], 0)
+        return cats
+
+    def save_category(self, d):
+        self.need("BOARD")
+        name = (d.get("name") or "").strip().replace(",", "，")[:30]
+        if not name:
+            raise BizError("請輸入分類名稱")
+        color = (d.get("color") or "#4B5563")[:10]
+        dup = self.db.value("SELECT id FROM fb_category WHERE name=%s", (name,))
+        if d.get("id"):
+            cid = int(d["id"])
+            old = self.db.value("SELECT name FROM fb_category WHERE id=%s", (cid,))
+            if old is None:
+                raise BizError("找不到這個分類")
+            if dup and int(dup) != cid:
+                raise BizError("已經有「%s」這個分類" % name)
+            self.db.exec("UPDATE fb_category SET name=%s, color=%s WHERE id=%s", (name, color, cid))
+            if old != name:                               # 改名：留言板上的分類一起改
+                self._retag(lambda tags: [name if t == old else t for t in tags])
+        else:
+            if dup:
+                raise BizError("已經有「%s」這個分類" % name)
+            sort = int(self.db.value("SELECT COALESCE(MAX(sort),0)+1 FROM fb_category") or 1)
+            cid = self.db.exec("INSERT INTO fb_category (name, color, sort) VALUES (%s,%s,%s)", (name, color, sort))
+        self.log("category_save", cid, name)
+        return cid
+
+    def delete_category(self, cid):
+        self.need("BOARD")
+        name = self.db.value("SELECT name FROM fb_category WHERE id=%s", (int(cid),))
+        if name is None:
+            return False
+        self.db.exec("DELETE FROM fb_category WHERE id=%s", (int(cid),))
+        self._retag(lambda tags: [t for t in tags if t != name])   # 留言板本身不刪，只拿掉這個分類
+        self.log("category_delete", cid, name)
+        return True
+
+    def sort_categories(self, ids):
+        self.need("BOARD")
+        for i, cid in enumerate(ids or []):
+            self.db.exec("UPDATE fb_category SET sort=%s WHERE id=%s", (i + 1, int(cid)))
+        return True
+
+    def _retag(self, fn):
+        for r in self.db.rows("SELECT id, tag FROM fb_board WHERE tag<>''"):
+            old = split_tags(r["tag"])
+            new = fn(old)
+            if new != old:
+                self.db.exec("UPDATE fb_board SET tag=%s WHERE id=%s", (",".join(new)[:200], r["id"]))
+
     # ================================================================ 留言板
     def boards(self, status=""):
         w, a = "", ()
@@ -245,7 +314,7 @@ class Board(Base):
         if "data:image" in body:
             raise BizError("內容裡有直接貼上的圖片，請改用「插入圖片」按鈕加入（才能上傳到線上留言板）")
         vals = dict(title=title[:120], body=body, fb_text=(d.get("fb_text") or "").strip()[:8000],
-                    tag=(d.get("tag") or "")[:60], allow_comment=int(bool(d.get("allow_comment", 1))),
+                    tag=",".join(split_tags(d.get("tag")))[:200], allow_comment=int(bool(d.get("allow_comment", 1))),
                     link_mode=d.get("link_mode") if d.get("link_mode") in ("end", "top", "none") else "end",
                     status=d.get("status") if d.get("status") in ("draft", "ready", "closed") else "draft")
         if d.get("id"):
@@ -704,6 +773,25 @@ class Board(Base):
         return True
 
     # ================================================================ 統計
+    def stats_by_category(self):
+        """分類統計：每個分類的留言板數、發佈、瀏覽、按讚、留言（一個留言板有多個分類時，每個分類都算一次）"""
+        cats = self.db.rows("SELECT name, color FROM fb_category ORDER BY sort, id")
+        out = {c["name"]: dict(name=c["name"], color=c["color"], boards=0, posted=0, views=0, likes=0, comments=0, unread=0,
+                               fb=0) for c in cats}
+        fb = {r["board_id"]: int(r["n"] or 0) for r in self.db.rows(
+            "SELECT board_id, SUM(fb_likes+fb_comments+fb_shares) AS n FROM fb_post WHERE status='posted' GROUP BY board_id")}
+        for b in self.boards():
+            tags = split_tags(b["tag"]) or ["（未分類）"]
+            for t in tags:
+                if t not in out:
+                    out[t] = dict(name=t, color="#adb5bd", boards=0, posted=0, views=0, likes=0, comments=0, unread=0, fb=0, extra=1)
+                o = out[t]
+                o["boards"] += 1
+                for k in ("posted", "views", "likes", "comments", "unread"):
+                    o[k] += int(b[k] or 0)
+                o["fb"] += fb.get(b["id"], 0)
+        return [o for o in out.values() if o["boards"]]
+
     def stats(self, board_id=None, days=14):
         """即時統計：總覽數字、各社團成效、每日趨勢、每小時熱度、最新留言。"""
         bw, ba = ("AND e.board_id=%s", (int(board_id),)) if board_id else ("", ())
@@ -757,11 +845,12 @@ class Board(Base):
                               + bw + " GROUP BY HOUR(at)", (since,) + ba):
             hours[int(r["h"])] = int(r["n"])
         by_board = [] if board_id else [dict(id=b["id"], title=b["title"], views=b["views"], likes=b["likes"],
-                                             comments=b["comments"], unread=b["unread"], posted=b["posted"], status=b["status"])
+                                             comments=b["comments"], unread=b["unread"], posted=b["posted"], status=b["status"], tag=b["tag"])
                                         for b in self.boards()]
         posts = self.posts(board_id=board_id, status="posted", limit=200) if board_id else []
+        by_cat = self.stats_by_category() if not board_id else []
         last_sync = _j(self.db.value("SELECT v FROM sys_meta WHERE k='sync:at'"), "")
-        return dict(kpi=kpi, by_group=by_group, by_board=by_board, posts=posts,
+        return dict(kpi=kpi, by_group=by_group, by_board=by_board, by_cat=by_cat, posts=posts,
                     daily=[dict(day=d, **v) for d, v in daily.items()], hours=hours,
                     latest=self.comments(board_id=board_id, limit=8), last_sync=last_sync)
 

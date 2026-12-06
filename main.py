@@ -43,8 +43,38 @@ class NativeApi:
             else:
                 os.startfile(path)
         else:
-            subprocess.Popen(["open", "-R" if os.path.isfile(path) else "", path])
+            subprocess.Popen(["open", "-R", path] if os.path.isfile(path) else ["open", path])
         return True
+
+    # ---- Mac 剪貼簿：WKWebView 在等伺服器回應後就不准網頁寫剪貼簿，改用系統指令（Windows 回傳 False 讓網頁自己來）
+    def copy_text(self, text):
+        if sys.platform != "darwin":
+            return False
+        import subprocess
+        subprocess.run(["pbcopy"], input=(text or "").encode("utf-8"), env=dict(os.environ, LANG="en_US.UTF-8"), check=True)
+        return True
+
+    def paste_text(self):
+        if sys.platform != "darwin":
+            return None
+        import subprocess
+        return subprocess.run(["pbpaste"], capture_output=True, env=dict(os.environ, LANG="en_US.UTF-8")).stdout.decode("utf-8", "replace")
+
+    def copy_image(self, name):
+        """把留言板的圖片檔放進剪貼簿（Mac）。"""
+        if sys.platform != "darwin" or "/" in name or "\\" in name:
+            return False
+        import subprocess
+        from fbb.board import media_dir
+        p = os.path.join(media_dir(), name)
+        if not os.path.isfile(p):
+            return False
+        cls = "JPEG picture" if p.lower().endswith((".jpg", ".jpeg")) else "«class PNGf»"
+        if not p.lower().endswith((".jpg", ".jpeg", ".png")):
+            return False
+        r = subprocess.run(["osascript", "-e", 'set the clipboard to (read (POSIX file "%s") as %s)' % (p.replace('"', ''), cls)],
+                           capture_output=True)
+        return r.returncode == 0
 
     def open_url(self, url):
         import webbrowser

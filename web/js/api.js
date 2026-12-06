@@ -138,13 +138,22 @@
   };
   BF.mediaUrl = (u) => (BF.LOCAL && BF.LOCAL.mediaUrl ? BF.LOCAL.mediaUrl(u) : u);
   // 剪貼簿：文字、圖片（FB 發文框按 Ctrl+V 可以直接貼上圖片）
+  BF.isMac = /Mac/.test(navigator.platform) && !(navigator.maxTouchPoints > 1);
+  BF.mod = BF.isMac ? '⌘' : 'Ctrl';                     // 提示文字：Ctrl+V／⌘+V
   BF.copyText = async function (text) {
+    if (BF.native && BF.native.copy_text) { try { if (await BF.native.copy_text(text)) return true; } catch (e) { /* 改用網頁 */ } }
     try { await navigator.clipboard.writeText(text); return true; } catch (e) {
       const t = BF.h('textarea', { style: { position: 'fixed', left: '-9999px' } }); t.value = text; document.body.append(t); t.select();
       const ok = document.execCommand('copy'); t.remove(); return ok;
     }
   };
+  BF.pasteText = async function () {
+    if (BF.native && BF.native.paste_text) { try { const t = await BF.native.paste_text(); if (t != null) return t; } catch (e) { /* 改用網頁 */ } }
+    return navigator.clipboard.readText();
+  };
   BF.copyImage = async function (url) {
+    const name = String(url || '').split('/').pop();
+    if (BF.native && BF.native.copy_image) { try { if (await BF.native.copy_image(name)) return; } catch (e) { /* 改用網頁 */ } }
     const blob = await (await fetch(BF.mediaUrl(url))).blob();
     let png = blob;
     if (blob.type !== 'image/png') {                     // 剪貼簿只收 PNG：先轉檔

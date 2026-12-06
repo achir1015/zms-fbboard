@@ -83,7 +83,7 @@
       can ? saveBtn : null, can && BF.can('SEND', 2) ? h('button', { class: 'btn ok', onclick: () => save(true) }, '💾 儲存並發送 ▶') : null),
       h('div', { class: 'ed-wrap' },
         h('div', { class: 'ed-left' }, title, can ? toolbar : null, ed, fileIn,
-          h('div', { class: 'hint' }, '提示：圖片可以直接拖進編輯區或按 Ctrl+V 貼上；超連結選取文字後按「🔗 超連結」。'), mediaBox),
+          h('div', { class: 'hint' }, '提示：圖片可以直接拖進編輯區或按 ' + BF.mod + '+V 貼上；超連結選取文字後按「🔗 超連結」。'), mediaBox),
         h('div', { class: 'ed-right card' },
           h('div', { class: 'grid2' }, BF.field('狀態', status), BF.field('分類標籤', tag)), acL, BF.field('線上留言板連結', lm),
           BF.field('貼到 FB 的文字（可自訂）', fbText),

@@ -116,21 +116,21 @@
     const textBox = h('pre', { class: 'fb-preview hp-text', id: 'hp-text' }, d.text);
     const copyBtn = h('button', { class: 'btn primary big', id: 'hp-go', onclick: async () => {
       const ok = await BF.copyText(d.text);
-      BF.toast(ok ? '已複製文字，到 FB 按 Ctrl+V 貼上' : '複製失敗，請手動選取上面的文字複製', ok ? 'ok' : 'err');
+      BF.toast(ok ? '已複製文字，到 FB 按 ' + BF.mod + '+V 貼上' : '複製失敗，請手動選取上面的文字複製', ok ? 'ok' : 'err');
       if (d.group_url) BF.openUrl(d.group_url); else BF.toast('這個社團沒有網址，請自己在 FB 打開社團', 'err');
     } }, '📋 複製文字並開啟「' + d.group + '」');
     const media = d.media.length ? h('div', { class: 'row hp-media' }, d.media.map((m) => h('div', { class: 'mchip' },
       m.kind === 'image' ? h('img', { src: BF.mediaUrl(m.url) }) : h('span', { class: 'mi' }, m.kind === 'video' ? '🎬' : '🎵'),
       h('small', {}, m.name),
-      m.kind === 'image' ? h('button', { class: 'btn sm', onclick: async () => { try { await BF.copyImage(m.url); BF.toast('已複製圖片，到 FB 發文框按 Ctrl+V', 'ok'); } catch (e) { BF.err(new Error('這個瀏覽器不能複製圖片，請改用「顯示檔案」拖進 FB')); } } }, '📋 複製圖片') : null,
+      m.kind === 'image' ? h('button', { class: 'btn sm', onclick: async () => { try { await BF.copyImage(m.url); BF.toast('已複製圖片，到 FB 發文框按 ' + BF.mod + '+V', 'ok'); } catch (e) { BF.err(new Error('這個瀏覽器不能複製圖片，請改用「顯示檔案」拖進 FB')); } } }, '📋 複製圖片') : null,
       BF.native ? h('button', { class: 'btn sm', onclick: () => BF.native.reveal_media(m.file) }, '📂 顯示檔案') : null))) : h('p', { class: 'hint' }, '這個留言板沒有圖片影音。');
     const body = h('div', { class: 'helper' },
       h('div', { class: 'row' }, h('span', { class: 'badge info' }, d.board), '→', h('b', { style: { fontSize: '18px' } }, d.group)),
       d.cloud_error ? h('p', { class: 'bad' }, '⚠ ' + d.cloud_error) : null,
       d.rules ? h('p', { class: 'warn' }, '📌 社團版規：' + d.rules) : null,
       step('1', '複製文字並打開社團', h('div', {}, textBox, copyBtn, h('p', { class: 'hint' }, '會用你平常的瀏覽器打開社團（請先在瀏覽器登入 FB）。連結：', h('code', {}, d.link)))),
-      step('2', '在 FB 社團發文', h('div', {}, h('ol', { class: 'hp-ol' }, h('li', {}, '在社團頁面點「留個言…」（或「寫點什麼…」）'), h('li', {}, '按 Ctrl+V 貼上文字（Mac 按 ⌘+V）'), h('li', {}, '要放圖片：回來按「複製圖片」，再到發文框按 Ctrl+V；影片按「顯示檔案」拖進去'), h('li', {}, '確認無誤，按「發佈」')), media)),
-      step('3', '回來記錄', h('div', {}, BF.field('FB 貼文網址（發佈後在貼文時間上按右鍵 → 複製連結）', h('div', { class: 'row' }, fbUrl, h('button', { class: 'btn sm', onclick: async () => { try { fbUrl.value = (await navigator.clipboard.readText()).trim(); } catch (e) { BF.toast('請直接在框內按 Ctrl+V', 'err'); } } }, '📋 貼上'))))),
+      step('2', '在 FB 社團發文', h('div', {}, h('ol', { class: 'hp-ol' }, h('li', {}, '在社團頁面點「留個言…」（或「寫點什麼…」）'), h('li', {}, '按 ' + BF.mod + '+V 貼上文字'), h('li', {}, '要放圖片：回來按「複製圖片」，再到發文框按 ' + BF.mod + '+V；影片按「顯示檔案」拖進去'), h('li', {}, '確認無誤，按「發佈」')), media)),
+      step('3', '回來記錄', h('div', {}, BF.field('FB 貼文網址（發佈後在貼文時間上按右鍵 → 複製連結）', h('div', { class: 'row' }, fbUrl, h('button', { class: 'btn sm', onclick: async () => { try { fbUrl.value = (await BF.pasteText()).trim(); } catch (e) { BF.toast('請直接在框內按 ' + BF.mod + '+V', 'err'); } } }, '📋 貼上'))))),
       d.next ? h('p', { class: 'hint' }, '下一則：' + d.next.group + (d.next.due ? '（預定 ' + d.next.due + '）' : '')) : h('p', { class: 'hint' }, '這是這個批次的最後一則。'));
     const r = await BF.dialog({ title: '🚀 半自動發送助手', width: '860px', cls: 'hp-dlg', body,
       buttons: [{ label: '略過這則', value: 'skip' }, { label: '稍後再發', value: null }, { label: '✅ 已發佈', primary: true, onClick: async () => BF.api('post_done', { id: d.id, fb_url: fbUrl.value }).then((x) => ({ done: x })) }] });

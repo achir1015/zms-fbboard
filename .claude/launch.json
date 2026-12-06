@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "fbboard-web",
+      "runtimeExecutable": "E:/建立FB留言板/zms-fbboard/.venv/Scripts/python.exe",
+      "runtimeArgs": ["E:/建立FB留言板/zms-fbboard/main.py", "--web", "8790"],
+      "port": 8790,
+      "url": "http://127.0.0.1:8790"
+    }
+  ]
+}

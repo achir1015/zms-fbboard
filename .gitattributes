@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.sh text eol=lf
+*.iss text eol=crlf
+*.isl text eol=crlf
+*.png binary
+*.mp3 binary
+*.jks binary

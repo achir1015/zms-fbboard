@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>資料助秘建立FB留言板</title>
+<link rel="icon" href="assets/icon-256.png">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="splash" class="screen show">
+  <img src="assets/icon-256.png" alt="" class="splash-logo">
+  <h1>資料助秘建立FB留言板</h1>
+  <p id="splash-msg">啟動中，正在準備資料庫…</p>
+  <div class="spinner"></div>
+</div>
+
+<!-- 登入 -->
+<div id="login" class="screen">
+  <div class="login-card">
+    <img src="assets/icon-256.png" alt="" class="login-logo">
+    <h1>資料助秘建立FB留言板</h1>
+    <p class="sub" id="login-sub">請登入</p>
+    <div id="login-form"></div>
+    <p class="credit" id="credit"></p>
+  </div>
+</div>
+
+<!-- 主畫面 -->
+<div id="main" class="screen">
+  <header class="topbar">
+    <img src="assets/icon-256.png" class="tb-logo" alt="">
+    <div class="tb-title"><b>建立FB留言板</b><small id="tb-sub">資料助秘</small></div>
+    <div id="live" class="live"></div>
+    <div class="spacer"></div>
+    <span id="visit-badge" class="badge info hidden" title="按一下停止"></span>
+    <span id="clock" class="clock"></span>
+    <button class="tbtn" id="btn-guide" title="語音動態教學">🔊 語音教學</button>
+    <button class="tbtn" id="btn-user">👤 <span class="uname"></span> ▾</button>
+  </header>
+  <div class="body">
+    <nav id="nav" class="nav">
+      <button data-v="stats" data-f="STAT"><i>📊</i>即時統計</button>
+      <button data-v="boards" data-f="BOARD"><i>📝</i>留言板</button>
+      <button data-v="groups" data-f="GROUP"><i>👥</i>FB 社團</button>
+      <button data-v="send" data-f="SEND"><i>🚀</i>發送中心</button>
+      <button data-v="comments" data-f="STAT"><i>💬</i>留言回覆</button>
+      <button data-v="settings" data-f="*"><i>⚙</i>系統設定</button>
+    </nav>
+    <main id="views" class="views">
+      <section id="v-stats" class="view"></section>
+      <section id="v-boards" class="view"></section>
+      <section id="v-groups" class="view"></section>
+      <section id="v-send" class="view"></section>
+      <section id="v-comments" class="view"></section>
+      <section id="v-settings" class="view"></section>
+    </main>
+  </div>
+</div>
+
+<script src="js/api.js"></script>
+<script src="js/app.js"></script>
+<script src="js/stats.js"></script>
+<script src="js/boards.js"></script>
+<script src="js/groups.js"></script>
+<script src="js/send.js"></script>
+<script src="js/comments.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/lessons.js"></script>
+<script src="js/tutorial.js"></script>
+<script>BF.boot();</script>
+</body>
+</html>

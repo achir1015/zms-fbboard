@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>線上留言板</title>
+<meta name="description" content="資料助秘建立FB留言板：完整內容、圖片影片與留言">
+<meta property="og:title" content="線上留言板">
+<meta property="og:description" content="看完整內容、圖片影片，歡迎留言">
+<link rel="icon" href="../assets/icon-256.png">
+<style>
+  :root { --fb: #1877f2; --bg: #f0f2f5; --card: #fff; --ink: #1c1e21; --sub: #65676b; --line: #dadde1; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.65 "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif; }
+  header { background: var(--fb); color: #fff; padding: 10px 16px; display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 5; padding-top: max(10px, env(safe-area-inset-top)); }
+  header img { width: 34px; height: 34px; border-radius: 8px; background: #fff; }
+  header b { font-size: 17px; } header small { display: block; font-size: 12px; opacity: .85; }
+  main { max-width: 760px; margin: 0 auto; padding: 14px 10px 60px; }
+  .card { background: var(--card); border-radius: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.15); padding: 18px 18px 14px; margin-bottom: 14px; }
+  h1 { font-size: 24px; margin: 0 0 4px; line-height: 1.35; }
+  .meta { color: var(--sub); font-size: 13px; margin-bottom: 12px; }
+  .from { display: inline-block; background: #e7f3ff; color: var(--fb); border-radius: 999px; padding: 1px 10px; font-size: 13px; margin-left: 6px; }
+  .content img, .content video { max-width: 100%; height: auto; border-radius: 8px; display: block; margin: 8px auto; }
+  .content audio { width: 100%; margin: 6px 0; }
+  .content iframe.mv { width: 100%; aspect-ratio: 16/9; border: 0; border-radius: 8px; }
+  .content a { color: var(--fb); word-break: break-all; }
+  .content h2 { font-size: 21px; } .content h3 { font-size: 19px; }
+  .content blockquote { border-left: 4px solid var(--line); margin: 8px 0; padding: 2px 12px; color: #444; }
+  .bar { display: flex; gap: 6px; border-top: 1px solid var(--line); margin-top: 14px; padding-top: 6px; }
+  .bar button { flex: 1; border: 0; background: none; padding: 9px; border-radius: 8px; font: inherit; font-size: 15px; color: var(--sub); cursor: pointer; font-weight: 600; }
+  .bar button:hover { background: #f2f2f2; }
+  .bar button.on { color: var(--fb); }
+  .counts { display: flex; justify-content: space-between; color: var(--sub); font-size: 14px; margin-top: 10px; }
+  .cm { display: flex; gap: 8px; margin: 10px 0; }
+  .av { width: 36px; height: 36px; border-radius: 50%; background: #ccd0d5; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; flex: none; }
+  .av.owner { background: var(--fb); }
+  .bub { background: var(--bg); border-radius: 16px; padding: 7px 12px; max-width: 100%; }
+  .bub b { font-size: 14px; } .bub .own { color: var(--fb); font-size: 12px; margin-left: 4px; }
+  .bub p { margin: 2px 0 0; white-space: pre-wrap; word-break: break-word; font-size: 15px; }
+  .ca { font-size: 12px; color: var(--sub); margin: 2px 0 0 12px; display: flex; gap: 12px; }
+  .ca button { border: 0; background: none; color: var(--sub); font-weight: 700; cursor: pointer; padding: 0; font-size: 12px; }
+  .kids { margin-left: 44px; }
+  form { display: grid; gap: 8px; margin-top: 10px; }
+  input, textarea { font: inherit; font-size: 16px; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; width: 100%; }
+  textarea { min-height: 84px; resize: vertical; }
+  .send { background: var(--fb); color: #fff; border: 0; border-radius: 8px; padding: 10px; font: inherit; font-weight: 700; cursor: pointer; }
+  .send:disabled { opacity: .5; }
+  .note { color: var(--sub); font-size: 12px; }
+  .err { background: #fff3cd; color: #7a5a00; padding: 14px; border-radius: 10px; }
+  .replying { font-size: 13px; color: var(--fb); }
+  footer { text-align: center; color: var(--sub); font-size: 12px; margin-top: 18px; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #333; color: #fff; padding: 8px 16px; border-radius: 8px; font-size: 14px; z-index: 9; }
+</style>
+</head>
+<body>
+<header><img src="../assets/icon-256.png" alt=""><div><b>線上留言板</b><small>資料助秘建立FB留言板</small></div></header>
+<main id="app"><div class="card">載入中…</div></main>
+<script>
+(function () {
+  const qs = new URLSearchParams(location.search);
+  const S = qs.get('s') || '', G = qs.get('g') || '', A = qs.get('a') || '';
+  const GAS = A ? 'https://script.google.com/macros/s/' + encodeURIComponent(A) + '/exec' : '';
+  const app = document.getElementById('app');
+  let V = localStorage.getItem('fbb_v');
+  if (!V) { V = 'v' + Math.random().toString(36).slice(2, 12); localStorage.setItem('fbb_v', V); }
+  const liked = () => localStorage.getItem('fbb_like_' + S) === '1';
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  async function call(action, body, get) {
+    let r;
+    if (GAS) {
+      if (get) r = await fetch(GAS + '?' + new URLSearchParams(Object.assign({ action }, body)));
+      else r = await fetch(GAS, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action: action === 'comment' ? 'comment_pub' : action }, body)) });
+    } else {
+      const name = 'pub_' + action;
+      if (get) r = await fetch('/api/' + name + '?' + new URLSearchParams(body));
+      else r = await fetch('/api/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    }
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || '發生錯誤');
+    return j.data;
+  }
+  function toast(m) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.append(t); setTimeout(() => t.remove(), 2500); }
+
+  let B = null, replyTo = '';
+  async function load() {
+    if (!S) { app.innerHTML = '<div class="card err">網址不完整：缺少留言板代碼。請回到 FB 貼文重新點連結。</div>'; return; }
+    try { B = await call('board', { s: S, g: G }, true); }
+    catch (e) { app.innerHTML = '<div class="card err">' + esc(e.message) + '</div>'; return; }
+    document.title = B.title + '｜線上留言板';
+    render();
+    const key = 'fbb_viewed_' + S;
+    if (!sessionStorage.getItem(key)) { sessionStorage.setItem(key, '1'); call('event', { s: S, g: G, kind: 'view', v: V }).catch(() => 0); B.views++; renderCounts(); }
+  }
+  function renderCounts() {
+    const c = document.getElementById('counts');
+    if (c) c.innerHTML = '<span>👍 ' + Math.max(0, B.likes) + '</span><span>' + B.comments.length + ' 則留言・' + B.views + ' 次瀏覽</span>';
+  }
+  function render() {
+    const kids = {}, tops = [];
+    B.comments.forEach((c) => { if (c.parent) (kids[c.parent] = kids[c.parent] || []).push(c); else tops.push(c); });
+    const one = (c) => '<div class="cm"><div class="av ' + (c.owner ? 'owner' : '') + '">' + esc((c.name || '訪')[0]) + '</div><div><div class="bub"><b>' + esc(c.name) + '</b>' + (c.owner ? '<span class="own">✔ 版主</span>' : '') + '<p>' + esc(c.content) + '</p></div>' +
+      '<div class="ca"><span>' + esc(c.at) + '</span>' + (B.allow_comment ? '<button data-r="' + esc(c.uid) + '" data-n="' + esc(c.name) + '">回覆</button>' : '') + '</div></div></div>' +
+      (kids[c.uid] ? '<div class="kids">' + kids[c.uid].map(one).join('') + '</div>' : '');
+    app.innerHTML = '<article class="card"><h1>' + esc(B.title) + '</h1><div class="meta">更新於 ' + esc(B.updated) + (B.group ? '<span class="from">來自 ' + esc(B.group) + '</span>' : '') + '</div>' +
+      '<div class="content">' + B.html + '</div><div class="counts" id="counts"></div>' +
+      '<div class="bar"><button id="like" class="' + (liked() ? 'on' : '') + '">👍 讚</button><button id="go-cm">💬 留言</button><button id="share">↗ 分享</button></div></article>' +
+      '<section class="card"><b>留言（' + B.comments.length + '）</b>' + (tops.length ? tops.map(one).join('') : '<p class="note">還沒有留言，來當第一個吧！</p>') +
+      (B.allow_comment ? '<form id="f"><div id="rp" class="replying"></div><input id="nm" maxlength="30" placeholder="你的稱呼（例：王小明）"><textarea id="ct" maxlength="1000" placeholder="寫下你的留言…"></textarea><button class="send" id="sd">送出留言</button><div class="note">留言會公開顯示。請勿留下身分證字號、電話、地址等個人資料。</div></form>' : '<p class="note">這個留言板已關閉留言。</p>') +
+      '</section><footer>資料助秘建立FB留言板</footer>';
+    renderCounts();
+    document.getElementById('nm') && (document.getElementById('nm').value = localStorage.getItem('fbb_name') || '');
+    document.getElementById('like').onclick = like;
+    document.getElementById('go-cm').onclick = () => { const t = document.getElementById('ct'); if (t) { t.scrollIntoView({ behavior: 'smooth', block: 'center' }); t.focus(); } };
+    document.getElementById('share').onclick = share;
+    app.querySelectorAll('[data-r]').forEach((b) => (b.onclick = () => { replyTo = b.dataset.r; document.getElementById('rp').textContent = '回覆 ' + b.dataset.n + '　（取消請按這裡）'; document.getElementById('ct').focus(); }));
+    const rp = document.getElementById('rp');
+    if (rp) rp.onclick = () => { replyTo = ''; rp.textContent = ''; };
+    const f = document.getElementById('f');
+    if (f) f.onsubmit = send;
+  }
+  async function like() {
+    const on = !liked();
+    localStorage.setItem('fbb_like_' + S, on ? '1' : '0');
+    B.likes += on ? 1 : -1;
+    document.getElementById('like').classList.toggle('on', on);
+    renderCounts();
+    call('event', { s: S, g: G, kind: on ? 'like' : 'unlike', v: V }).catch(() => 0);
+  }
+  async function share() {
+    const url = location.href;
+    call('event', { s: S, g: G, kind: 'share', v: V }).catch(() => 0);
+    if (navigator.share) { try { await navigator.share({ title: B.title, url }); } catch (e) { /* 取消 */ } return; }
+    try { await navigator.clipboard.writeText(url); toast('已複製網址，可以貼給朋友'); } catch (e) { prompt('複製這個網址分享給朋友：', url); }
+  }
+  async function send(e) {
+    e.preventDefault();
+    const nm = document.getElementById('nm').value.trim(), ct = document.getElementById('ct').value.trim();
+    if (!ct) { toast('請輸入留言內容'); return; }
+    const btn = document.getElementById('sd');
+    btn.disabled = true;
+    try {
+      const r = await call('comment', { s: S, g: G, v: V, name: nm || '訪客', content: ct, parent: replyTo });
+      localStorage.setItem('fbb_name', nm);
+      const now = new Date(); const pad = (n) => String(n).padStart(2, '0');
+      B.comments.push({ uid: r.uid, parent: replyTo, name: nm || '訪客', content: ct, owner: 0, at: now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes()) });
+      replyTo = '';
+      render();
+      toast('已送出留言，謝謝！');
+    } catch (err) { toast(err.message); btn.disabled = false; }
+  }
+  load();
+})();
+</script>
+</body>
+</html>
